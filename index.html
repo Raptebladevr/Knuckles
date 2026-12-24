@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Knuckles VR</title>
+    <script src="https://aframe.io"></script>
+  </head>
+  <body>
+    <a-scene id="scene">
+      <!-- Lighting -->
+      <a-light type="ambient" color="#ffffff" intensity="0.75"></a-light>
+      <a-light id="sun" type="directional" position="5 12 4" intensity="0.8"></a-light>
+
+      <!-- Dynamic Map Container -->
+      <a-entity id="world"></a-entity>
+
+      <!-- Player Rig ("Knuckles" Arm-Swinging + Thumbstick) -->
+      <a-entity id="rig" position="0 0 6" knuckles-locomotion>
+        <a-camera id="cam" position="0 1.65 0"></a-camera>
+
+        <a-entity id="leftHand" meta-touch-controls="hand: left">
+          <a-box width="0.11" height="0.09" depth="0.16" color="#d97742"></a-box>
+          <a-text id="hud" value="KNUCKLES HUB\nTouch a portal!" position="0 0.14 0" rotation="-45 0 0" align="center" width="1.1" color="#ffffff"></a-text>
+        </a-entity>
+
+        <a-entity id="rightHand" meta-touch-controls="hand: right">
+          <a-box width="0.11" height="0.09" depth="0.16" color="#d97742"></a-box>
+        </a-entity>
+      </a-entity>
+    </a-scene>
+
+    <script>
+      const world = document.querySelector('#world');
+      const rig = document.querySelector('#rig');
+      const hud = document.querySelector('#hud');
+      const scene = document.querySelector('#scene');
+
+      let currentMap = 'hub';
+      let huntTimer = null;
+      let sonarTimer = null;
+      let timeLeft = 120;
+      let runners = [];
+
+      function clearTimers() {
+        if (huntTimer) clearInterval(huntTimer);
+        if (sonarTimer) clearInterval(sonarTimer);
+        huntTimer = null;
+        sonarTimer = null;
+        runners = [];
+      }
+
+      function triggerSonar() {
+        if (currentMap !== 'monster') return;
+        runners.forEach((bot) => {
+          if (!bot.parentNode) return;
+          const ping = bot.querySelector('.sonar');
+          ping.setAttribute('opacity', '0.8');
+          setTimeout(() => { if (ping) ping.setAttribute('opacity', '0'); }, 4000);
+        });
+      }
+
+      window.addEventListener('abuttondown', triggerSonar);
+      window.addEventListener('xbuttondown', triggerSonar);
+      window.addEventListener('bbuttondown', () => loadMap('hub'));
+
+      function loadMap(mapName) {
+        clearTimers();
+        currentMap = mapName;
+        rig.object3D.position.set(0, 0, 7);
+        scene.removeAttribute('fog');
+
+        if (mapName === 'hub') {
+          scene.setAttribute('background', 'color: #87ceeb');
+          hud.setAttribute('value', 'KNUCKLES HUB\nWalk into a portal!');
+          world.innerHTML = `
+            <a-plane rotation="-90 0 0" width="32" height="32" color="#4a7c59"></a-plane>
+            <a-text value="WELCOME TO KNUCKLES" position="0 4.2 -8" align="center" width="12" color="#ffffff"></a-text>
+            ${makePortal(-8, -6, '#2d6a4f', 'FOREST', 'forest')}
+            ${makePortal(-4, -6, '#6c757d', 'MINES', 'mines')}
+            ${makePortal(0, -6, '#0096c7', 'THE LAKE', 'lake')}
+            ${makePortal(4, -6, '#f77f00', 'RACING', 'racing')}
+            ${makePortal(8, -6, '#d90429', 'MONSTER', 'monster')}
+          `;
+        }
+
+        if (mapName === 'forest') {
+          scene.setAttribute('background', 'color: #74c69d');
+          hud.setAttribute('value', 'MAP: FOREST\nPress B for Hub');
+          let trees = '';
+          [[-6,-4],[5,-5],[-8,3],[7,2],[0,-8],[-3,5],[4,7]].forEach(([x,z]) => {
+            trees += `
+              <a-cylinder position="${x} 2.5 ${z}" radius="0.6" height="5" color="#6f4e37"></a-cylinder>
+              <a-cone position="${x} 6 ${z}" radius-bottom="2.4" height="4" color="#2d6a4f"></a-cone>
+            `;
+          });
+          world.innerHTML = `
+            <a-plane rotation="-90 0 0" width="40" height="40" color="#40916c"></a-plane>
+            ${trees}
+            ${makePortal(0, 11, '#ffffff', 'BACK TO HUB', 'hub')}
+          `;
+        }
+
+        if (mapName === 'mines') {
+          scene.setAttribute('background', 'color: #161a1d');
+          scene.setAttribute('fog', 'type: exponential; color: #161a1d; density: 0.05');
+          hud.setAttribute('value', 'MAP: MINES\nPress B for Hub');
+          world.innerHTML = `
+            <a-plane rotation="-90 0 0" width="40" height="40" color="#2b2d42"></a-plane>
+            <a-box position="0 5 0" width="40" height="0.5" depth="40" color="#1a1a1a"></a-box>
+            <a-octahedron position="-5 1.5 -4" radius="0.8" color="#00f5d4"></a-octahedron>
+            <a-octahedron position="6 2 -6" radius="1" color="#9b5de5"></a-octahedron>
+            <a-octahedron position="0 1.2 -9" radius="0.9" color="#fee440"></a-octahedron>
+            <a-box position="-3 1.5 0" width="0.5" height="3" depth="16" color="#4a4e69"></a-box>
+            <a-box position="3 1.5 0" width="0.5" height="3" depth="16" color="#4a4e69"></a-box>
+            ${makePortal(0, 11, '#ffffff', 'BACK TO HUB', 'hub')}
+          `;
+        }
+
+        if (mapName === 'lake') {
+          scene.setAttribute('background', 'color: #90e0ef');
+          hud.setAttribute('value', 'MAP: THE LAKE\nPress B for Hub');
+          world.innerHTML = `
+            <a-plane rotation="-90 0 0" width="45" height="45" color="#e9c46a"></a-plane>
+            <a-circle position="0 0.05 -3" rotation="-90 0 0" radius="10" color="#00b4d8" opacity="0.85"></a-circle>
+            <a-box position="0 0.3 4" width="2.5" height="0.4" depth="6" color="#8d5524"></a-box>
+            <a-cylinder position="0 0.4 -3" radius="2.2" height="0.6" color="#6a994e"></a-cylinder>
+            ${makePortal(0, 12, '#ffffff', 'BACK TO HUB', 'hub')}
+          `;
+        }
+
+        if (mapName === 'racing') {
+          scene.setAttribute('background', 'color: #ffd166');
+          hud.setAttribute('value', 'MAP: RACING\nSwing arms to race!');
+          world.innerHTML = `
+            <a-plane rotation="-90 0 0" width="50" height="50" color="#2b2d42"></a-plane>
+            <a-box position="-3.5 1 -5" width="0.5" height="2" depth="30" color="#ef476f"></a-box>
+            <a-box position="3.5 1 -5" width="0.5" height="2" depth="30" color="#ef476f"></a-box>
+            <a-box position="0 0.1 -16" width="7" height="0.1" depth="1.5" color="#06d6a0"></a-box>
+            <a-text value="FINISH LINE" position="0 2.5 -16" align="center" width="10" color="#06d6a0"></a-text>
+            ${makePortal(0, 12, '#ffffff', 'BACK TO HUB', 'hub')}
+          `;
+        }
+
+        if (mapName === 'monster') {
+          scene.setAttribute('background', 'color: #090a0f');
+          scene.setAttribute('fog', 'type: exponential; color: #090a0f; density: 0.06');
+          timeLeft = 120;
+          hud.setAttribute('value', 'BE THE MONSTER\nA/X: Sonar | Left: 4');
+          world.innerHTML = `
+            <a-plane rotation="-90 0 0" width="36" height="36" color="#141824"></a-plane>
+            <a-box position="-4 1.5 -3" width="2" height="3" depth="2" color="#262f45"></a-box>
+            <a-box position="5 1.5 2" width="2" height="3" depth="2" color="#262f45"></a-box>
+            <a-box position="-3 1.5 5" width="2" height="3" depth="2" color="#262f45"></a-box>
+            ${makePortal(0, 12, '#ffffff', 'EXIT MONSTER', 'hub')}
+          `;
+
+          [[-8, 0.8, -8], [8, 0.8, -7], [-7, 0.8, 1], [7, 0.8, 4]].forEach(([x, y, z]) => {
+            const bot = document.createElement('a-entity');
+            bot.setAttribute('position', `${x} ${y} ${z}`);
+            bot.setAttribute('runner-ai', '');
+            bot.innerHTML = `
+              <a-sphere radius="0.45" color="#4cc9f0"></a-sphere>
+              <a-sphere radius="0.52" color="#ff0033" opacity="0" material="depthTest: false; transparent: true" class="sonar"></a-sphere>
+            `;
+            world.appendChild(bot);
+            runners.push(bot);
+          });
+
+          setTimeout(triggerSonar, 1000);
+          sonarTimer = setInterval(triggerSonar, 45000);
+          huntTimer = setInterval(() => {
+            timeLeft--;
+            const left = runners.filter(r => r.parentNode).length;
+            hud.setAttribute('value', timeLeft <= 0 ? 'TIME UP!' : `TIME: ${timeLeft}s | LEFT: ${left}`);
+            if (timeLeft <= 0) clearInterval(huntTimer);
+          }, 1000);
+        }
+      }
+
+      function makePortal(x, z, color, label, target) {
+        return `
+          <a-entity position="${x} 1.4 ${z}" portal="target: ${target}">
+            <a-torus radius="1.1" radius-tubular="0.1" color="${color}"></a-torus>
+            <a-circle radius="1.0" color="${color}" opacity="0.35" material="side: double"></a-circle>
+            <a-text value="${label}" position="0 1.5 0" align="center" width="6" color="#ffffff"></a-text>
+          </a-entity>
+        `;
+      }
+
+      // Portal Trigger
+      AFRAME.registerComponent('portal', {
+        schema: { target: { type: 'string' } },
+        tick() {
+          const pPos = new THREE.Vector3();
+          this.el.object3D.getWorldPosition(pPos);
+          if (pPos.distanceTo(rig.object3D.position) < 1.5) {
+            loadMap(this.data.target);
+          }
+        }
+      });
+
+      // Runner AI in Monster Map
+      AFRAME.registerComponent('runner-ai', {
+        init() {
+          this.dir = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize();
+        },
+        tick(t, dt) {
+          const step = dt / 1000;
+          const pos = this.el.object3D.position;
+          const toPlayer = new THREE.Vector3().subVectors(pos, rig.object3D.position);
+          toPlayer.y = 0;
+          if (toPlayer.length() < 6) this.dir.copy(toPlayer).normalize();
+          else if (Math.random() < 0.02) this.dir.set(Math.random() - 0.5, 0, Math.random() - 0.5).normalize();
+
+          pos.addScaledVector(this.dir, step * 3.2);
+          pos.x = THREE.MathUtils.clamp(pos.x, -12, 12);
+          pos.z = THREE.MathUtils.clamp(pos.z, -12, 12);
+
+          ['#leftHand', '#rightHand'].forEach((id) => {
+            const handPos = new THREE.Vector3();
+            document.querySelector(id).object3D.getWorldPosition(handPos);
+            if (handPos.distanceTo(pos) < 0.9 && this.el.parentNode) {
+              this.el.parentNode.removeChild(this.el);
+              const left = runners.filter(r => r.parentNode).length;
+              hud.setAttribute('value', left === 0 ? 'ALL CAUGHT! YOU WIN' : `TIME: ${timeLeft}s | LEFT: ${left}`);
+            }
+          });
+        }
+      });
+
+      // Knuckles Arm-Swinging + Thumbstick Locomotion
+      AFRAME.registerComponent('knuckles-locomotion', {
+        init() {
+          this.vel = new THREE.Vector3();
+          this.prevL = new THREE.Vector3();
+          this.prevR = new THREE.Vector3();
+          this.stick = { x: 0, y: 0 };
+          document.querySelector('#leftHand').addEventListener('thumbstickmoved', (e) => {
+            this.stick.x = e.detail.x;
+            this.stick.y = e.detail.y;
+          });
+        },
+        tick(t, dt) {
+          const step = Math.min(dt / 1000, 0.05);
+          const lHand = document.querySelector('#leftHand').object3D;
+          const rHand = document.querySelector('#rightHand').object3D;
+
+          [[lHand, this.prevL], [rHand, this.prevR]].forEach(([hand, prev]) => {
+            const cur = hand.position.clone();
+            if (rig.object3D.position.y + cur.y < 0.4 && prev.lengthSq() > 0) {
+              const delta = new THREE.Vector3().subVectors(prev, cur);
+              delta.applyQuaternion(rig.object3D.quaternion);
+              this.vel.x += delta.x * 19;
+              this.vel.z += delta.z * 19;
+              if (delta.y > 0.005) this.vel.y = Math.min(this.vel.y + delta.y * 22, 5.5);
+            }
+            prev.copy(cur);
+          });
+
+          const camDir = new THREE.Vector3();
+          document.querySelector('#cam').object3D.getWorldDirection(camDir);
+          camDir.y = 0;
+          camDir.normalize();
+          const side = new THREE.Vector3().crossVectors(camDir, new THREE.Vector3(0, 1, 0)).normalize();
+          rig.object3D.position.addScaledVector(camDir, -this.stick.y * step * 4.5);
+          rig.object3D.position.addScaledVector(side, -this.stick.x * step * 4.5);
+
+          this.vel.y -= 14 * step;
+          rig.object3D.position.addScaledVector(this.vel, step);
+          this.vel.x *= 0.9;
+          this.vel.z *= 0.9;
+
+          if (rig.object3D.position.y <= 0) {
+            rig.object3D.position.y = 0;
+            this.vel.y = 0;
+          }
+          rig.object3D.position.x = THREE.MathUtils.clamp(rig.object3D.position.x, -15, 15);
+          rig.object3D.position.z = THREE.MathUtils.clamp(rig.object3D.position.z, -16, 15);
+        }
+      });
+
+      // Start in the Hub
+      loadMap('hub');
+    </script>
+  </body>
+</html>
