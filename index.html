@@ -2,19 +2,73 @@
 <html>
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Knuckles VR</title>
     <script src="https://aframe.io"></script>
+    <style>
+      #mobile-ui {
+        position: fixed;
+        bottom: 18px;
+        left: 14px;
+        right: 14px;
+        z-index: 9999;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        pointer-events: none;
+        font-family: sans-serif;
+      }
+      .pad {
+        display: grid;
+        grid-template-columns: repeat(3, 46px);
+        grid-template-rows: repeat(2, 46px);
+        gap: 6px;
+        pointer-events: auto;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        pointer-events: auto;
+      }
+      button {
+        background: rgba(15, 23, 42, 0.8);
+        color: #fff;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: bold;
+        padding: 10px 12px;
+        touch-action: manipulation;
+        user-select: none;
+      }
+      button:active {
+        background: #ef4444;
+      }
+    </style>
   </head>
   <body>
-    <a-scene id="scene">
-      <!-- Lighting -->
+    <div id="mobile-ui">
+      <div class="pad">
+        <div></div>
+        <button id="btn-fwd">▲</button>
+        <div></div>
+        <button id="btn-left">◀</button>
+        <button id="btn-back">▼</button>
+        <button id="btn-right">▶</button>
+      </div>
+      <div class="actions">
+        <button id="btn-sonar">SONAR</button>
+        <button id="btn-hub">HUB</button>
+      </div>
+    </div>
+
+    <a-scene id="scene" background="color: #87ceeb">
       <a-light type="ambient" color="#ffffff" intensity="0.75"></a-light>
       <a-light id="sun" type="directional" position="5 12 4" intensity="0.8"></a-light>
 
-      <!-- Dynamic Map Container -->
       <a-entity id="world"></a-entity>
 
-      <!-- Player Rig ("Knuckles" Arm-Swinging + Thumbstick) -->
       <a-entity id="rig" position="0 0 6" knuckles-locomotion>
         <a-camera id="cam" position="0 1.65 0"></a-camera>
 
@@ -40,6 +94,24 @@
       let sonarTimer = null;
       let timeLeft = 120;
       let runners = [];
+      const touchMove = { x: 0, y: 0 };
+
+      function bindHold(id, x, y) {
+        const el = document.getElementById(id);
+        const start = (e) => { e.preventDefault(); touchMove.x = x; touchMove.y = y; };
+        const end = (e) => { e.preventDefault(); touchMove.x = 0; touchMove.y = 0; };
+        el.addEventListener('touchstart', start);
+        el.addEventListener('touchend', end);
+        el.addEventListener('mousedown', start);
+        el.addEventListener('mouseup', end);
+      }
+      bindHold('btn-fwd', 0, -1);
+      bindHold('btn-back', 0, 1);
+      bindHold('btn-left', -1, 0);
+      bindHold('btn-right', 1, 0);
+
+      document.getElementById('btn-sonar').addEventListener('click', triggerSonar);
+      document.getElementById('btn-hub').addEventListener('click', () => loadMap('hub'));
 
       function clearTimers() {
         if (huntTimer) clearInterval(huntTimer);
@@ -187,7 +259,6 @@
         `;
       }
 
-      // Portal Trigger
       AFRAME.registerComponent('portal', {
         schema: { target: { type: 'string' } },
         tick() {
@@ -199,7 +270,6 @@
         }
       });
 
-      // Runner AI in Monster Map
       AFRAME.registerComponent('runner-ai', {
         init() {
           this.dir = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize();
@@ -228,7 +298,6 @@
         }
       });
 
-      // Knuckles Arm-Swinging + Thumbstick Locomotion
       AFRAME.registerComponent('knuckles-locomotion', {
         init() {
           this.vel = new THREE.Vector3();
@@ -257,13 +326,15 @@
             prev.copy(cur);
           });
 
+          const moveX = this.stick.x || touchMove.x;
+          const moveY = this.stick.y || touchMove.y;
           const camDir = new THREE.Vector3();
           document.querySelector('#cam').object3D.getWorldDirection(camDir);
           camDir.y = 0;
           camDir.normalize();
           const side = new THREE.Vector3().crossVectors(camDir, new THREE.Vector3(0, 1, 0)).normalize();
-          rig.object3D.position.addScaledVector(camDir, -this.stick.y * step * 4.5);
-          rig.object3D.position.addScaledVector(side, -this.stick.x * step * 4.5);
+          rig.object3D.position.addScaledVector(camDir, -moveY * step * 4.5);
+          rig.object3D.position.addScaledVector(side, -moveX * step * 4.5);
 
           this.vel.y -= 14 * step;
           rig.object3D.position.addScaledVector(this.vel, step);
@@ -279,7 +350,6 @@
         }
       });
 
-      // Start in the Hub
       loadMap('hub');
     </script>
   </body>
