@@ -63,7 +63,8 @@
       </div>
     </div>
 
-    <a-scene id="scene" background="color: #87ceeb">
+        <a-scene id="scene" background="color: #87ceeb" fog="type: exponential; color: #b8e1ff; density: 0.02" shadow="type: pcfsoft">
+
       <a-light type="ambient" color="#ffffff" intensity="0.75"></a-light>
       <a-light id="sun" type="directional" position="5 12 4" intensity="0.8"></a-light>
 
